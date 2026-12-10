@@ -14,6 +14,6 @@ level-up screen stays open between rerolls.
 ## Installation
 
 1. Copy the folder `Level-Up Reroll (standalone)` to `%APPDATA%\lichii\load\04007EF01F8AE000\`.
-2. In Lichii's add-ons, enable it and disable `FEFW_Reroll_Mod` and `FEFW_RuntimePatcher`.
+2. In Lichii's add-ons, enable it.
 
 Based on the Level-Up Reroll mod by [kybconnor](https://gamebanana.com/members/6118778).
