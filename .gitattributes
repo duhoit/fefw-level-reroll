@@ -1,0 +1,6 @@
+* text=auto
+*.sh text eol=lf
+*.nro binary
+subsdk* binary
+*.zst binary
+*.bin binary
