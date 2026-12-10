@@ -1,7 +1,7 @@
 # fefw-level-reroll
 
 Level-Up Reroll for Fire Emblem: Fortune's Weave 1.1.0 on Lichii, without FEFW_RuntimePatcher, so it runs
-alongside 60 FPS, BirdStar and TheaterStar. On the level-up screen, hold **ZL** and press **R** to reroll the
+alongside 60 FPS. On the level-up screen, hold **ZL** and press **R** to reroll the
 stat gains as often as you like, then confirm with **A**.
 
 ## How it works
