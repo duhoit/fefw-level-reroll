@@ -312,6 +312,53 @@ void OnPoll(void* state) {
     g_inCallback = false;
 }
 
+// ---- level-up quote: wait for A afterwards ----
+// The level-up sequence (vtable kLvlVtable) runs a proc script: label 3 loops
+// Update, which in state 5 jumps to label 4 if the unit has a quote, else to
+// label 6 (close) on A. Label 4 shows the quote bubble and falls through to
+// label 5 and on to close, so with auto-advance on the screen closes by itself.
+// Label 5's wait call (vtable slot 0x188, only this class's vtable) is
+// replaced: clear the quote and jump back to label 3, which waits for A.
+constexpr u64 kLvlVtable = 0x20f7320;
+constexpr u64 kLvlSlot = kLvlVtable + 0x188;
+constexpr u64 kLvlSlotDefault = 0x139df70;  // base "wait" helper
+constexpr u64 kLvlUpdateCheck = 0x177c1e0;  // mov w8, #4 (goto quote label) in Update
+constexpr u32 kLvlUpdateInsn = 0x52800088;
+
+void LevelUpAfterQuote(u8* self) {
+    // libc++ std::string at +0x348: bit0 of byte 0 marks the long form.
+    u8* quote = self + 0x348;
+    if (quote[0] & 1) {
+        *reinterpret_cast<u64*>(quote + 8) = 0;
+        **reinterpret_cast<char**>(quote + 0x10) = 0;
+    } else {
+        quote[0] = 0;
+        quote[1] = 0;
+    }
+    // Same jump as Update's: entries are 0x40 bytes, type 2 = label (id at +0x20), 0 = end.
+    for (u8* e = *reinterpret_cast<u8**>(self + 8); e && *e; e += 0x40) {
+        if (*e == 2 && *reinterpret_cast<u32*>(e + 0x20) == 3) {
+            *reinterpret_cast<u8**>(self + 0x10) = e;
+            *reinterpret_cast<uint16_t*>(self + 0x88) &= ~0x80;
+            return;
+        }
+    }
+}
+
+void InstallQuoteWait(u64 main) {
+    u64 slot = main + kLvlSlot;
+    MemInfo mi{};
+    if (*reinterpret_cast<u32*>(main + kLvlUpdateCheck) != kLvlUpdateInsn ||
+        QueryMemory(&mi, slot) != 0 || (mi.perm & 3) != 3 ||
+        *reinterpret_cast<u64*>(slot) != main + kLvlSlotDefault) {
+        LdrLog("level-up quote wait not installed (unexpected code or slot 0x%llx perm=%u)",
+               kLvlSlot, mi.perm);
+        return;
+    }
+    *reinterpret_cast<u64*>(slot) = reinterpret_cast<u64>(&LevelUpAfterQuote);
+    LdrLog("level-up quote wait installed (screen closes only on A)");
+}
+
 template <int I>
 void HookGetState(void* state, const u32* id) {
     g_orig[I](state, id);
@@ -520,6 +567,7 @@ extern "C" __attribute__((visibility("default"))) void reroll_loader_init() {
 
     for (int i = 0; i < 3; ++i) *reinterpret_cast<u64*>(slots[i]) = reinterpret_cast<u64>(kHooks[i]);
     g_ready = true;
+    InstallQuoteWait(main);
     LdrLog("main @ 0x%llx, GetNpadState hooks set (GOT 0x%llx/0x%llx/0x%llx); plugin starts on first frame",
            main, slots[0] - main, slots[1] - main, slots[2] - main);
 }
